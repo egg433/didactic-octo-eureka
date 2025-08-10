@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>My Cool Code</title>
+</head>
+<body>
+  <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Duck Tycoon — Half-3D Duck-Buying Madness</title>
+<style>
+  /* Basic styling */
+  body {
+    font-family: 'Comic Sans MS', cursive, sans-serif;
+    background: linear-gradient(to bottom, #a3d5ff, #f0f8ff);
+    margin: 0; padding: 0;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  header {
+    margin: 1rem;
+    text-align: center;
+    color: #0055aa;
+    text-shadow: 1px 1px 2px #aaa;
+  }
+  .stats {
+    display: flex; justify-content: center; gap: 2rem;
+    margin-bottom: 1rem;
+  }
+  .stat {
+    background: #fff; padding: 1rem 2rem; border-radius: 10px;
+    box-shadow: 0 0 10px #888;
+    width: 140px; text-align: center;
+  }
+  .stat .label {
+    font-weight: bold; margin-bottom: 0.5rem;
+    color: #004488;
+  }
+  .stat .value {
+    font-size: 1.4rem;
+    color: #222;
+  }
+  #progressBar {
+    width: 100%; height: 15px;
+    background: #ddd; border-radius: 10px;
+    margin-top: 0.5rem;
+    overflow: hidden;
+  }
+  #progressFill {
+    height: 100%; background: #2a85ff;
+    width: 0%;
+    transition: width 0.3s ease;
+  }
+  #gameArea {
+    display: flex;
+    gap: 2rem;
+    max-width: 900px;
+  }
+  #duckScene {
+    flex: 1;
+    background: #def2ff;
+    border-radius: 20px;
+    box-shadow: inset 0 0 20px #aaa;
+    padding: 1rem;
+    display: flex; flex-wrap: wrap; gap: 10px; justify-content: center;
+    min-height: 200px;
+  }
+  .duck {
+    width: 60px; height: 60px;
+    border-radius: 50% / 40%;
+    display: flex; justify-content: center; align-items: center;
+    box-shadow: 1px 2px 5px rgba(0,0,0,0.3);
+    font-weight: bold; color: #fff;
+    user-select: none;
+    cursor: default;
+    position: relative;
+    transition: transform 0.2s ease;
+  }
+  .duck:hover {
+    transform: scale(1.15);
+    z-index: 1;
+  }
+  .duck::before {
+    content: '';
+    position: absolute;
+    bottom: 10px;
+    left: 10px;
+    width: 40px; height: 20px;
+    background: rgba(0,0,0,0.1);
+    border-radius: 50%;
+    filter: blur(3px);
+    z-index: -1;
+  }
+  #controls {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    max-width: 220px;
+  }
+  button {
+    padding: 10px 15px;
+    font-weight: bold;
+    font-size: 1rem;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    background: #0077ff;
+    color: white;
+    box-shadow: 0 0 8px #0066dd;
+    transition: background-color 0.3s ease;
+  }
+  button:hover {
+    background: #005fcc;
+  }
+  #inventory {
+    margin-top: 1rem;
+    background: #eef7ff;
+    border-radius: 15px;
+    padding: 1rem;
+    max-height: 180px;
+    overflow-y: auto;
+    box-shadow: inset 0 0 10px #b0d0ff;
+  }
+  #difficultySelector {
+    margin-bottom: 1rem;
+    display: flex; justify-content: center; gap: 10px;
+  }
+  #difficultySelector button {
+    background: #ccc;
+    color: #333;
+    box-shadow: none;
+  }
+  #difficultySelector button.active {
+    background: #0077ff;
+    color: white;
+    box-shadow: 0 0 8px #0066dd;
+  }
+  #message {
+    text-align: center;
+    margin-top: 1rem;
+    font-size: 1.3rem;
+    font-weight: bold;
+    color: #004400;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🦆 Duck Tycoon — Half-3D Duck-Buying Madness 🦆</h1>
+</header>
+
+<div id="difficultySelector">
+  <button data-difficulty="easy">Easy</button>
+  <button data-difficulty="normal" class="active">Normal</button>
+  <button data-difficulty="hard">Hard</button>
+  <button data-difficulty="extreme">Extreme</button>
+</div>
+
+<div class="stats">
+  <div class="stat">
+    <div class="label">Money</div>
+    <div class="value" id="moneyDisplay">$0</div>
+    <div id="progressBar"><div id="progressFill"></div></div>
+  </div>
+  <div class="stat">
+    <div class="label">Time Remaining</div>
+    <div class="value" id="timeDisplay">00:00</div>
+  </div>
+  <div class="stat">
+    <div class="label">Inventory Size</div>
+    <div class="value" id="inventorySize">0 ducks</div>
+  </div>
+</div>
+
+<div id="gameArea">
+  <div id="duckScene" aria-label="Duck display area">
+    <!-- Ducks displayed here -->
+  </div>
+  <div id="controls">
+    <button id="buyDuckBtn">Buy Duck — $10</button>
+    <button id="buyAllBtn">Buy All Ducks</button>
+    <button id="sellAllBtn">Sell All Ducks</button>
+    <button id="resetBtn">Reset Game</button>
+  </div>
+</div>
+
+<div id="inventory" aria-label="Inventory list">
+  <!-- Inventory list -->
+</div>
+
+<div id="message" aria-live="polite"></div>
+
+<script>
+(() => {
+  // Duck definitions
+  const DUCKS = [
+    { id: 'rubber', name: 'Rubber Duck', price: 10, sell: 15, weight: 50, rarity: 'Common', color: '#f6c85f' },
+    { id: 'pancake', name: 'Pancake Duck', price: 50, sell: 100, weight: 20, rarity: 'Uncommon', color: '#ffcc88' },
+    { id: 'toilet', name: 'Toilet Duck', price: 200, sell: 400, weight: 15, rarity: 'Rare', color: '#66ccff' },
+    { id: 'mallard', name: 'Mallard', price: 100, sell: 150, weight: 25, rarity: 'Common', color: '#3aa655' },
+    { id: 'sailor', name: 'Sailor Duck', price: 150, sell: 300, weight: 12, rarity: 'Uncommon', color: '#7fb3ff' },
+    { id: 'pirate', name: 'Pirate Duck', price: 400, sell: 450, weight: 6, rarity: 'Rare', color: '#ff8a66' },
+    { id: 'crystal', name: 'Crystal Duck', price: 1000, sell: 5000, weight: 3, rarity: 'Epic', color: '#d19df2' },
+    { id: 'goldenPlated', name: 'Golden-Plated Duck', price: 8000, sell: 120000, weight: 1, rarity: 'Legendary', color: '#ffd166' },
+    { id: 'golden', name: 'Golden Duck', price: 20000, sell: 2500000, weight: 0.08, rarity: 'Legendary', color: '#ffd700' },
+    { id: 'spider', name: 'Spider Duck', price: 100000, sell: 2000000, weight: 0.02, rarity: 'Legendary', color: '#a0522d' },
+    { id: 'celestial', name: 'Celestial Duck', price: 500000, sell: 10000000, weight: 0.01, rarity: 'Divine', color: '#e0f7fa' },
+  ];
+
+  // Difficulty settings
+  const DIFFICULTY_SETTINGS = {
+    easy: {
+      goal: 500_000_000,
+      time: 1800,
+      sellMultiplier: 1,
+      weightMultiplier: 1,
+      timeMultiplier: 1,
+      buyCost: 10,
+    },
+    normal: {
+      goal: 10_000_000_000,
+      time: 1800,
+      sellMultiplier: 0.75,
+      weightMultiplier: 1.25,
+      timeMultiplier: 1,
+      buyCost: 10,
+    },
+    hard: {
+      goal: 25_000_000_000,
+      time: 1800,
+      sellMultiplier: 0.75 * 0.75,
+      weightMultiplier: 1.25 * 1.25,
+      timeMultiplier: 2,
+      buyCost: 10,
+    },
+    extreme: {
+      goal: 500_000_000_000,
+      time: 1800,
+      sellMultiplier: 0.5,
+      weightMultiplier: 4,
+      timeMultiplier: 3,
+      buyCost: 10,
+    },
+  };
+
+  // State
+  let state = {
+    money: 50,
+    inventory: {},
+    remainingTime: DIFFICULTY_SETTINGS.normal.time,
+    difficulty: 'normal',
+  };
+
+  let lastTick = Date.now();
+  let timerInterval = null;
+  let messageTimeout = null;
+
+  // Elements
+  const moneyDisplay = document.getElementById('moneyDisplay');
+  const progressFill = document.getElementById('progressFill');
+  const timeDisplay = document.getElementById('timeDisplay');
+  const inventorySizeDisplay = document.getElementById('inventorySize');
+  const duckScene = document.getElementById('duckScene');
+  const inventoryEl = document.getElementById('inventory');
+  const buyDuckBtn = document.getElementById('buyDuckBtn');
+  const buyAllBtn = document.getElementById('buyAllBtn');
+  const sellAllBtn = document.getElementById('sellAllBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const difficultyButtons = document.querySelectorAll('#difficultySelector button');
+  const messageEl = document.getElementById('message');
+
+  // Helpers
+  function formatMoney(n) {
+    if (n >= 1e9) return '$' + (n / 1e9).toFixed(2) + 'B';
+    if (n >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+    if (n >= 1e3) return '$' + (n / 1e3).toFixed(1) + 'k';
+    return '$' + n.toFixed(0);
+  }
+
+  function weightedPick(weights) {
+    const totalWeight = weights.reduce((a, b) => a + b, 0);
+    let r = Math.random() * totalWeight;
+    for (let i = 0; i < weights.length; i++) {
+      if (r < weights[i]) return i;
+      r -= weights[i];
+    }
+    return 0;
+  }
+
+  function pickDuck() {
+    const difficulty = DIFFICULTY_SETTINGS[state.difficulty];
+    const weights = DUCKS.map(d => d.weight * difficulty.weightMultiplier);
+    let idx = weightedPick(weights);
+    return DUCKS[idx];
+  }
+
+  function updateUI() {
+    moneyDisplay.textContent = formatMoney(state.money);
+    let progress = Math.min(100, (state.money / DIFFICULTY_SETTINGS[state.difficulty].goal) * 100);
+    progressFill.style.width = progress + '%';
+
+    const mins = Math.floor(state.remainingTime / 60);
+    const secs = state.remainingTime % 60;
+    timeDisplay.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    const totalDucks = Object.values(state.inventory).reduce((a, b) => a + b, 0);
+    inventorySizeDisplay.textContent = totalDucks + (totalDucks === 1 ? ' duck' : ' ducks');
+
+    // Update duck display scene
+    duckScene.innerHTML = '';
+    for (const d of DUCKS) {
+      const count = state.inventory[d.id] || 0;
+      if (count > 0) {
+        const duckDiv = document.createElement('div');
+        duckDiv.className = 'duck';
+        duckDiv.style.backgroundColor = d.color;
+        duckDiv.title = `${d.name} x${count} (${d.rarity})`;
+        duckDiv.textContent = count;
+        duckScene.appendChild(duckDiv);
+      }
+    }
+
+    // Update inventory list
+    inventoryEl.innerHTML = '';
+    if (totalDucks === 0) {
+      inventoryEl.textContent = 'No ducks yet. Buy some!';
+    } else {
+      for (const d of DUCKS) {
+        const count = state.inventory[d.id] || 0;
+        if (count > 0) {
+          const p = document.createElement('p');
+          p.textContent = `${d.name} x${count} — Sell for ${formatMoney(d.sell * DIFFICULTY_SETTINGS[state.difficulty].sellMultiplier)}`;
+          inventoryEl.appendChild(p);
+        }
+      }
+    }
+  }
+
+  function showMessage(text, duration=3000) {
+    clearTimeout(messageTimeout);
+    messageEl.textContent = text;
+    messageTimeout = setTimeout(() => {
+      messageEl.textContent = '';
+    }, duration);
+  }
+
+  function gameOver(win) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+    const goal = DIFFICULTY_SETTINGS[state.difficulty].goal;
+    if (win) {
+      showMessage(`🎉 You reached the goal of ${formatMoney(goal)}! You win! 🎉`, 10000);
+    } else {
+      showMessage('⏰ Time is up! You lost! Try again!', 10000);
+    }
+    buyDuckBtn.disabled = true;
+    buyAllBtn.disabled = true;
+    sellAllBtn.disabled = true;
+  }
+
+  function tick() {
+    const now = Date.now();
+    const diff = (now - lastTick) / 1000;
+    lastTick = now;
+    const difficulty = DIFFICULTY_SETTINGS[state.difficulty];
+    state.remainingTime -= diff * difficulty.timeMultiplier;
+    if (state.remainingTime <= 0) {
+      state.remainingTime = 0;
+      updateUI();
+      const won = state.money >= difficulty.goal;
+      gameOver(won);
+      return;
+    }
+    updateUI();
+  }
+
+  function buyDuck() {
+    const difficulty = DIFFICULTY_SETTINGS[state.difficulty];
+    const cost = difficulty.buyCost;
+    if (state.money < cost) {
+      showMessage("You don't have enough money to buy a duck!");
+      return;
+    }
+    const duck = pickDuck();
+    state.money -= cost;
+    state.inventory[duck.id] = (state.inventory[duck.id] || 0) + 1;
+    showMessage(`You bought a ${duck.name}!`);
+    updateUI();
+  }
+
+  function buyAllDucks() {
+    const difficulty = DIFFICULTY_SETTINGS[state.difficulty];
+    const cost = difficulty.buyCost;
+    // Try to buy as many as possible with current money
+    let ducksBought = 0;
+    while (state.money >= cost) {
+      const duck = pickDuck();
+      state.money -= cost;
+      state.inventory[duck.id] = (state.inventory[duck.id] || 0) + 1;
+      ducksBought++;
+    }
+    showMessage(`Bought ${ducksBought} ducks!`);
+    updateUI();
+  }
+
+  function sellAllDucks() {
+    const difficulty = DIFFICULTY_SETTINGS[state.difficulty];
+    let totalSell = 0;
+    for (const d of DUCKS) {
+      const count = state.inventory[d.id] || 0;
+      if (count > 0) {
+        totalSell += count * d.sell * difficulty.sellMultiplier;
+        state.inventory[d.id] = 0;
+      }
+    }
+    if (totalSell === 0) {
+      showMessage('No ducks to sell!');
+      return;
+    }
+    state.money += totalSell;
+    showMessage(`Sold all ducks for ${formatMoney(totalSell)}!`);
+    updateUI();
+  }
+
+  function resetGame() {
+    if (!confirm('Are you sure you want to reset the game?')) return;
+    const difficulty = DIFFICULTY_SETTINGS[state.difficulty];
+    state = {
+      money: 50,
+      inventory: {},
+      remainingTime: difficulty.time,
+      difficulty: state.difficulty,
+    };
+    buyDuckBtn.disabled = false;
+    buyAllBtn.disabled = false;
+    sellAllBtn.disabled = false;
+    updateUI();
+    if (!timerInterval) {
+      lastTick = Date.now();
+      timerInterval = setInterval(tick, 500);
+    }
+    showMessage('Game reset!');
+  }
+
+  function setDifficulty(diff) {
+    if (!DIFFICULTY_SETTINGS[diff]) return;
+    state.difficulty = diff;
+    resetGame();
+    difficultyButtons.forEach(b => b.classList.toggle('active', b.dataset.difficulty === diff));
+  }
+
+  // Event listeners
+  buyDuckBtn.addEventListener('click', buyDuck);
+  buyAllBtn.addEventListener('click', buyAllDucks);
+  sellAllBtn.addEventListener('click', sellAllDucks);
+  resetBtn.addEventListener('click', resetGame);
+  difficultyButtons.forEach(button => {
+    button.addEventListener('click', () => setDifficulty(button.dataset.difficulty));
+  });
+
+  // Initialize
+  updateUI();
+  lastTick = Date.now();
+  timerInterval = setInterval(tick, 500);
+})();
+</script>
+</body>
+</html>
+
+  <pre>
+    
+  </pre>
+</body>
+</html>
